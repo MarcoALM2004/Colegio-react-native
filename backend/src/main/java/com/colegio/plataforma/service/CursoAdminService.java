@@ -76,13 +76,14 @@ public class CursoAdminService {
         validarDatosCurso(request);
 
         if (repository.existeCurso(
+            request.nombre().trim(),
             request.nivel().trim(),
             normalizarGrado(request.grado()),
             request.seccion().trim().toUpperCase(),
             null
         )) {
             throw new IllegalArgumentException(
-                "Ya existe un curso con ese nivel, grado y sección."
+                "Ya existe ese curso en el mismo nivel, grado y sección."
             );
         }
 
@@ -101,13 +102,14 @@ public class CursoAdminService {
         obtenerCurso(id);
 
         if (repository.existeCurso(
+            request.nombre().trim(),
             request.nivel().trim(),
             normalizarGrado(request.grado()),
             request.seccion().trim().toUpperCase(),
             id
         )) {
             throw new IllegalArgumentException(
-                "Ya existe otro curso con ese nivel, grado y sección."
+                "Ya existe otro curso con ese nombre en el mismo nivel, grado y sección."
             );
         }
 

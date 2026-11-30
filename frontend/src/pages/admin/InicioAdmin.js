@@ -40,14 +40,6 @@ export default function InicioAdmin() {
       params: { filtro: ROLES.DOCENTE },
     },
     { label: 'Cursos', value: stats.cursos, icon: 'book-outline', tone: 'purple', route: 'AdminCursos' },
-    {
-      label: 'Usuarios inactivos',
-      value: stats.inactivos,
-      icon: 'alert-circle-outline',
-      tone: 'orange',
-      route: 'AdminUsuarios',
-      params: { filtro: 'Inactivos' },
-    },
   ];
 
   const quickActions = [

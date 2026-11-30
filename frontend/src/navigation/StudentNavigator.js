@@ -11,6 +11,7 @@ import MensajesStudent from '../pages/MensajesStudent';
 import PerfilStudent from '../pages/PerfilStudent';
 import ConfiguracionStudent from '../pages/ConfiguracionStudent';
 import Notificaciones from '../pages/Notificaciones';
+import SensorsScreen from '../screens/SensorsScreen';
 
 import { registrarNotificaciones } from '../service/notificacionService';
 
@@ -29,6 +30,7 @@ export const studentLinking = {
     PerfilStudent: 'perfil',
     ConfiguracionStudent: 'configuracion',
     Notificaciones: 'notificaciones',
+    SensorsScreen: 'actividad-fisica',
   },
 };
 
@@ -51,6 +53,17 @@ export default function StudentNavigator({ route }) {
       initialRouteName="StudentDashboard"
       screenOptions={{ headerShown: false }}
     >
+      <Stack.Screen name="SensorsScreen">
+        {({ route: screenRoute, navigation }) => (
+          <SensorsScreen
+            navigation={navigation}
+            nombreCurso={
+              screenRoute.params?.nombreCurso || 'Educación Física'
+            }
+          />
+        )}
+      </Stack.Screen>
+
       <Stack.Screen name="StudentDashboard">
         {() => <StudentDashboard usuario={usuario} />}
       </Stack.Screen>

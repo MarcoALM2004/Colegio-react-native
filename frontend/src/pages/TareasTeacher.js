@@ -1,818 +1,132 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
-  Platform,
-  useWindowDimensions,
-} from "react-native";
-import { Picker } from "@react-native-picker/picker";
+  View, Text, TouchableOpacity, StyleSheet, ActivityIndicator,
+} from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { Picker } from '@react-native-picker/picker';
+import { listarMisCursos } from '../service/cursosService';
+import { listarTareas, listarEntregas } from '../service/contenidoCursoService';
 
-const initialTasks = [
-  {
-    id: "1",
-    title: "Proyecto final",
-    course: "Computación - 5° A",
-    dueDate: "2026-09-20",
-    status: "Pendiente",
-    delivered: 24,
-    total: 32,
-  },
-  {
-    id: "2",
-    title: "Práctica N° 3",
-    course: "Computación - 4° A",
-    dueDate: "2026-09-22",
-    status: "Pendiente",
-    delivered: 10,
-    total: 30,
-  },
-  {
-    id: "3",
-    title: "Informe de investigación",
-    course: "Computación - 5° A",
-    dueDate: "2026-09-25",
-    status: "Pendiente",
-    delivered: 8,
-    total: 32,
-  },
-  {
-    id: "4",
-    title: "Mapa conceptual",
-    course: "Computación - 4° B",
-    dueDate: "2026-09-28",
-    status: "Pendiente",
-    delivered: 5,
-    total: 26,
-  },
-  {
-    id: "5",
-    title: "Ejercicios de programación",
-    course: "Computación - 5° B",
-    dueDate: "2026-09-30",
-    status: "Calificada",
-    delivered: 32,
-    total: 32,
-  },
-];
-
-const statusColors = {
-  Pendiente: {
-    bg: "#FEE2E2",
-    text: "#B91C1C",
-  },
-  Calificada: {
-    bg: "#D1FAE5",
-    text: "#047857",
-  },
+const formatDate = (value) => {
+  if (!value) return 'Sin fecha';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Sin fecha';
+  return date.toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
 export default function TareasTeacher() {
-  const { width } = useWindowDimensions();
-  const isMobile = width < 700;
+  const [tasks, setTasks] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('Todas');
+  const [courseFilter, setCourseFilter] = useState('Todos los cursos');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const [tasks, setTasks] = useState(initialTasks);
-  const [statusFilter, setStatusFilter] = useState("Todas");
-  const [courseFilter, setCourseFilter] = useState("Todos los cursos");
-  const [menuId, setMenuId] = useState(null);
-
-  // Obtener los cursos disponibles
-  const courses = useMemo(
-    () => [...new Set(tasks.map((task) => task.course))],
-    [tasks]
-  );
-
-  // Filtrar tareas
-  const filteredTasks = useMemo(
-    () =>
-      tasks.filter((task) => {
-        const matchesStatus =
-          statusFilter === "Todas" ||
-          (statusFilter === "Pendientes" &&
-            task.status === "Pendiente") ||
-          (statusFilter === "Calificadas" &&
-            task.status === "Calificada");
-
-        const matchesCourse =
-          courseFilter === "Todos los cursos" ||
-          task.course === courseFilter;
-
-        return matchesStatus && matchesCourse;
-      }),
-    [tasks, statusFilter, courseFilter]
-  );
-
-  // Formatear fecha
-  const formatDate = (date) => {
-    if (!date) return "—";
-
-    const [year, month, day] = date.split("-");
-    const months = [
-      "ene",
-      "feb",
-      "mar",
-      "abr",
-      "may",
-      "jun",
-      "jul",
-      "ago",
-      "sep",
-      "oct",
-      "nov",
-      "dic",
-    ];
-
-    return `${Number(day)} ${months[Number(month) - 1]} ${year}`;
-  };
-
-  // Marcar tarea como calificada
-  const markGraded = (id) => {
-    setTasks((current) =>
-      current.map((task) =>
-        task.id === id
-          ? { ...task, status: "Calificada" }
-          : task
-      )
-    );
-
-    setMenuId(null);
-  };
-
-  // Eliminar tarea
-  const deleteTask = (id) => {
-    const remove = () => {
-      setTasks((current) =>
-        current.filter((task) => task.id !== id)
-      );
-
-      setMenuId(null);
-    };
-
-    if (Platform.OS === "web") {
-      if (globalThis.confirm("¿Eliminar esta tarea?")) {
-        remove();
-      }
-    } else {
-      Alert.alert(
-        "Eliminar tarea",
-        "¿Deseas eliminar esta tarea?",
-        [
-          {
-            text: "Cancelar",
-            style: "cancel",
-          },
-          {
-            text: "Eliminar",
-            style: "destructive",
-            onPress: remove,
-          },
-        ]
-      );
-    }
-  };
-
-  // Menú de acciones
-  const renderActions = (task) => (
-    <View style={styles.actionWrapper}>
-      <TouchableOpacity
-        onPress={() =>
-          setMenuId(menuId === task.id ? null : task.id)
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const courses = await listarMisCursos();
+        const results = await Promise.allSettled((Array.isArray(courses) ? courses : []).map(async (course) => {
+          const courseTasks = await listarTareas(course.id);
+          return Promise.all((Array.isArray(courseTasks) ? courseTasks : []).map(async (task) => {
+            let deliveries = [];
+            try {
+              const response = await listarEntregas(course.id, task.id);
+              deliveries = Array.isArray(response) ? response : [];
+            } catch (_) {
+              // La tarea se muestra aunque el endpoint de entregas no esté disponible.
+            }
+            return {
+              ...task,
+              courseId: course.id,
+              courseName: course.nombre || 'Curso',
+              delivered: deliveries.length,
+              total: Number(course.alumnos || course.cantidadEstudiantes || 0),
+              status: task.fechaEntrega && new Date(task.fechaEntrega).getTime() < Date.now() ? 'Vencida' : 'Publicada',
+            };
+          }));
+        }));
+        const failed = results.some((item) => item.status === 'rejected');
+        const loaded = results.filter((item) => item.status === 'fulfilled').flatMap((item) => item.value)
+          .sort((a, b) => new Date(a.fechaEntrega || '9999-12-31') - new Date(b.fechaEntrega || '9999-12-31'));
+        if (active) {
+          setTasks(loaded);
+          if (failed) setError('Algunas tareas no pudieron cargarse. Vuelve a entrar para actualizar.');
         }
-        style={styles.moreButton}
-      >
-        <Text style={styles.moreButtonText}>⋮</Text>
-      </TouchableOpacity>
+      } catch (e) {
+        if (active) { setTasks([]); setError(e?.message || 'No se pudieron cargar las tareas.'); }
+      } finally { if (active) setLoading(false); }
+    };
+    load();
+    return () => { active = false; };
+  }, []));
 
-      {menuId === task.id && (
-        <View style={styles.actionMenu}>
-          {task.status !== "Calificada" && (
-            <TouchableOpacity
-              style={styles.actionItem}
-              onPress={() => markGraded(task.id)}
-            >
-              <Text style={styles.actionText}>
-                Calificar
-              </Text>
-            </TouchableOpacity>
-          )}
+  const courses = useMemo(() => [...new Set(tasks.map((task) => task.courseName))], [tasks]);
+  const filteredTasks = useMemo(() => tasks.filter((task) => {
+    const matchesStatus = statusFilter === 'Todas' || (statusFilter === 'Publicadas' && task.status === 'Publicada') || (statusFilter === 'Vencidas' && task.status === 'Vencida');
+    const matchesCourse = courseFilter === 'Todos los cursos' || task.courseName === courseFilter;
+    return matchesStatus && matchesCourse;
+  }), [tasks, statusFilter, courseFilter]);
 
-          <TouchableOpacity
-            style={styles.actionItem}
-            onPress={() => deleteTask(task.id)}
-          >
-            <Text
-              style={[
-                styles.actionText,
-                { color: "#DC2626" },
-              ]}
-            >
-              Eliminar
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
+  const renderTask = (task) => (
+    <View key={`${task.courseId}-${task.id}`} style={styles.taskCard}>
+      <Text style={styles.cardTitle}>{task.titulo || 'Tarea sin título'}</Text>
+      <Text style={styles.cardCourse}>{task.courseName}</Text>
+      {!!task.descripcion && <Text style={styles.description}>{task.descripcion}</Text>}
+      <View style={styles.details}>
+        <View style={styles.detail}><Text style={styles.label}>Entrega</Text><Text style={styles.value}>{formatDate(task.fechaEntrega)}</Text></View>
+        <View style={styles.detail}><Text style={styles.label}>Estado</Text><Text style={[styles.status, task.status === 'Vencida' ? styles.late : styles.published]}>{task.status}</Text></View>
+        <View style={styles.detail}><Text style={styles.label}>Entregas</Text><Text style={styles.value}>{task.delivered}/{task.total || '—'}</Text></View>
+      </View>
     </View>
   );
 
-  // Estado de la tarea
-  const renderStatus = (status) => {
-    const colors =
-      statusColors[status] || statusColors.Pendiente;
-
-    return (
-      <Text
-        style={[
-          styles.statusBadge,
-          {
-            backgroundColor: colors.bg,
-            color: colors.text,
-          },
-        ]}
-      >
-        {status}
-      </Text>
-    );
-  };
-
   return (
-    <View
-      style={[
-        styles.container,
-        isMobile && styles.mobileContainer,
-      ]}
-    >
-      {/* ENCABEZADO */}
-      <View style={styles.header}>
-        <Text style={styles.heading}>Tareas</Text>
-
-        <Text style={styles.subtitle}>
-          Revisa las tareas de tus cursos.
-        </Text>
+    <View style={styles.container}>
+      <View style={styles.header}><Text style={styles.heading}>Tareas</Text><Text style={styles.subtitle}>Revisa las tareas que has publicado en tus cursos.</Text></View>
+      <View style={styles.filters}>
+        <View style={styles.filterGroup}><Text style={styles.filterLabel}>Estado</Text><View style={styles.pickerContainer}><Picker selectedValue={statusFilter} onValueChange={setStatusFilter} style={styles.picker}>
+          <Picker.Item label="Todas" value="Todas" /><Picker.Item label="Publicadas" value="Publicadas" /><Picker.Item label="Vencidas" value="Vencidas" />
+        </Picker></View></View>
+        <View style={styles.filterGroup}><Text style={styles.filterLabel}>Curso</Text><View style={styles.pickerContainer}><Picker selectedValue={courseFilter} onValueChange={setCourseFilter} style={styles.picker}>
+          <Picker.Item label="Todos los cursos" value="Todos los cursos" />{courses.map((course) => <Picker.Item key={course} label={course} value={course} />)}
+        </Picker></View></View>
       </View>
-
-      {/* FILTROS */}
-      <View
-        style={[
-          styles.filters,
-          isMobile && styles.mobileFilters,
-        ]}
-      >
-        {/* FILTRO POR ESTADO */}
-        <View
-          style={[
-            styles.filterGroup,
-            isMobile && styles.mobileFilter,
-          ]}
-        >
-          <Text style={styles.filterLabel}>
-            Estado
-          </Text>
-
-          <View style={styles.pickerContainer}>
-            <Picker
-              selectedValue={statusFilter}
-              onValueChange={(value) =>
-                setStatusFilter(value)
-              }
-              style={styles.picker}
-            >
-              <Picker.Item
-                label="Todas"
-                value="Todas"
-              />
-
-              <Picker.Item
-                label="Pendientes"
-                value="Pendientes"
-              />
-
-              <Picker.Item
-                label="Calificadas"
-                value="Calificadas"
-              />
-            </Picker>
-          </View>
-        </View>
-
-        {/* FILTRO POR CURSO */}
-        <View
-          style={[
-            styles.filterGroup,
-            isMobile && styles.mobileFilter,
-          ]}
-        >
-          <Text style={styles.filterLabel}>
-            Curso
-          </Text>
-
-          <View style={styles.pickerContainer}>
-            <Picker
-              selectedValue={courseFilter}
-              onValueChange={(value) =>
-                setCourseFilter(value)
-              }
-              style={styles.picker}
-            >
-              <Picker.Item
-                label="Todos los cursos"
-                value="Todos los cursos"
-              />
-
-              {courses.map((course) => (
-                <Picker.Item
-                  key={course}
-                  label={course}
-                  value={course}
-                />
-              ))}
-            </Picker>
-          </View>
-        </View>
-      </View>
-
-      {/* LISTA MÓVIL */}
-      {isMobile ? (
-        <View style={styles.mobileTaskList}>
-          {filteredTasks.map((task) => (
-            <View
-              key={task.id}
-              style={styles.taskCard}
-            >
-              <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>
-                  {task.title}
-                </Text>
-
-                {renderActions(task)}
-              </View>
-
-              <Text style={styles.cardCourse}>
-                {task.course}
-              </Text>
-
-              <View style={styles.cardDetails}>
-                <View style={styles.cardDetail}>
-                  <Text style={styles.detailLabel}>
-                    Entrega
-                  </Text>
-
-                  <Text style={styles.detailValue}>
-                    {formatDate(task.dueDate)}
-                  </Text>
-                </View>
-
-                <View style={styles.cardDetail}>
-                  <Text style={styles.detailLabel}>
-                    Estado
-                  </Text>
-
-                  {renderStatus(task.status)}
-                </View>
-
-                <View style={styles.cardDetail}>
-                  <Text style={styles.detailLabel}>
-                    Entregas
-                  </Text>
-
-                  <Text style={styles.detailValue}>
-                    {task.delivered}/{task.total}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          ))}
-
-          {filteredTasks.length === 0 && (
-            <Text style={styles.emptyText}>
-              No hay tareas para este filtro.
-            </Text>
-          )}
-        </View>
-      ) : (
-        /* TABLA PARA PANTALLAS GRANDES */
-        <View style={styles.tableContainer}>
-          <View style={styles.tableHeader}>
-            <Text
-              style={[
-                styles.headerCell,
-                styles.titleColumn,
-              ]}
-            >
-              Título
-            </Text>
-
-            <Text
-              style={[
-                styles.headerCell,
-                styles.courseColumn,
-              ]}
-            >
-              Curso
-            </Text>
-
-            <Text
-              style={[
-                styles.headerCell,
-                styles.dateColumn,
-              ]}
-            >
-              Fecha de entrega
-            </Text>
-
-            <Text
-              style={[
-                styles.headerCell,
-                styles.statusColumn,
-              ]}
-            >
-              Estado
-            </Text>
-
-            <Text
-              style={[
-                styles.headerCell,
-                styles.deliveryColumn,
-              ]}
-            >
-              Entregas
-            </Text>
-
-            <Text
-              style={[
-                styles.headerCell,
-                styles.actionsColumn,
-              ]}
-            >
-              Acciones
-            </Text>
-          </View>
-
-          {filteredTasks.map((task) => (
-            <View
-              key={task.id}
-              style={styles.tableRow}
-            >
-              <Text
-                style={[
-                  styles.cell,
-                  styles.titleColumn,
-                ]}
-              >
-                {task.title}
-              </Text>
-
-              <Text
-                style={[
-                  styles.cell,
-                  styles.courseColumn,
-                ]}
-              >
-                {task.course}
-              </Text>
-
-              <Text
-                style={[
-                  styles.cell,
-                  styles.dateColumn,
-                ]}
-              >
-                {formatDate(task.dueDate)}
-              </Text>
-
-              <View
-                style={[
-                  styles.statusColumn,
-                  styles.statusCell,
-                ]}
-              >
-                {renderStatus(task.status)}
-              </View>
-
-              <Text
-                style={[
-                  styles.cell,
-                  styles.deliveryColumn,
-                ]}
-              >
-                {task.delivered}/{task.total}
-              </Text>
-
-              <View
-                style={[
-                  styles.actionsColumn,
-                  styles.actionsCell,
-                ]}
-              >
-                {renderActions(task)}
-              </View>
-            </View>
-          ))}
-
-          {filteredTasks.length === 0 && (
-            <Text style={styles.emptyText}>
-              No hay tareas para este filtro.
-            </Text>
-          )}
-        </View>
+      {loading ? <View style={styles.message}><ActivityIndicator color="#2563EB" /><Text style={styles.empty}>Cargando tareas de tus cursos...</Text></View> : (
+        <View style={styles.list}>{filteredTasks.map(renderTask)}{filteredTasks.length === 0 && <Text style={styles.empty}>{error || (tasks.length === 0 ? 'Todavía no has publicado tareas en tus cursos.' : 'No hay tareas para este filtro.')}</Text>}</View>
       )}
-
-      {/* TOTAL DE TAREAS */}
-      <Text style={styles.resultCount}>
-        {filteredTasks.length} tarea(s)
-      </Text>
+      {!!error && tasks.length > 0 && <Text style={styles.warning}>{error}</Text>}
+      <Text style={styles.resultCount}>{filteredTasks.length} tarea(s)</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    minWidth: 0,
-    width: "100%",
-    padding: 20,
-    backgroundColor: "#F8FAFC",
-    alignSelf: "stretch",
-  },
-
-  mobileContainer: {
-    padding: 12,
-  },
-
-  header: {
-    marginBottom: 20,
-  },
-
-  heading: {
-    fontSize: 25,
-    fontWeight: "700",
-    color: "#172554",
-  },
-
-  subtitle: {
-    fontSize: 13,
-    color: "#64748B",
-    marginTop: 4,
-  },
-
-  filters: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "flex-end",
-    gap: 12,
-    marginBottom: 16,
-  },
-
-  mobileFilters: {
-    gap: 10,
-  },
-
-  filterGroup: {
-    width: 190,
-    maxWidth: "100%",
-  },
-
-  mobileFilter: {
-    flex: 1,
-    minWidth: 0,
-    width: "auto",
-  },
-
-  filterLabel: {
-    color: "#64748B",
-    fontSize: 11,
-    marginBottom: 5,
-  },
-
-  pickerContainer: {
-    width: "100%",
-    minWidth: 0,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#DCE3EC",
-    borderRadius: 7,
-    overflow: "hidden",
-    justifyContent: "center",
-  },
-
-  picker: {
-    width: "100%",
-    height: 48,
-    color: "#475569",
-  },
-
-  tableContainer: {
-    width: "100%",
-    minWidth: 0,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    borderRadius: 9,
-    overflow: "visible",
-  },
-
-  tableHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 42,
-    backgroundColor: "#F8FAFC",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
-  },
-
-  tableRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 49,
-    borderBottomWidth: 1,
-    borderBottomColor: "#EDF2F7",
-  },
-
-  headerCell: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#64748B",
-    paddingHorizontal: 10,
-  },
-
-  cell: {
-    fontSize: 12,
-    color: "#334155",
-    paddingHorizontal: 10,
-  },
-
-  titleColumn: {
-    flex: 2,
-    minWidth: 0,
-  },
-
-  courseColumn: {
-    flex: 1.6,
-    minWidth: 0,
-  },
-
-  dateColumn: {
-    flex: 1.3,
-    minWidth: 0,
-  },
-
-  statusColumn: {
-    flex: 1,
-    minWidth: 0,
-  },
-
-  deliveryColumn: {
-    flex: 0.7,
-    minWidth: 0,
-  },
-
-  actionsColumn: {
-    width: 64,
-    flexShrink: 0,
-  },
-
-  statusCell: {
-    alignItems: "flex-start",
-    justifyContent: "center",
-    paddingHorizontal: 10,
-  },
-
-  statusBadge: {
-    overflow: "hidden",
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    fontSize: 10,
-    fontWeight: "600",
-    alignSelf: "flex-start",
-  },
-
-  actionsCell: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  actionWrapper: {
-    position: "relative",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  moreButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-  },
-
-  moreButtonText: {
-    fontSize: 23,
-    color: "#64748B",
-  },
-
-  actionMenu: {
-    position: "absolute",
-    top: 30,
-    right: 0,
-    zIndex: 100,
-    elevation: 8,
-    minWidth: 110,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    borderRadius: 7,
-    paddingVertical: 4,
-    shadowColor: "#000000",
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-  },
-
-  actionItem: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-
-  actionText: {
-    color: "#334155",
-    fontSize: 12,
-  },
-
-  mobileTaskList: {
-    gap: 10,
-    width: "100%",
-  },
-
-  taskCard: {
-    width: "100%",
-    minWidth: 0,
-    padding: 14,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    borderRadius: 9,
-  },
-
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-
-  cardTitle: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1E293B",
-  },
-
-  cardCourse: {
-    fontSize: 12,
-    color: "#64748B",
-    marginTop: 5,
-    marginBottom: 14,
-  },
-
-  cardDetails: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#EDF2F7",
-    paddingTop: 12,
-  },
-
-  cardDetail: {
-    flexGrow: 1,
-    flexBasis: "27%",
-    minWidth: 75,
-    gap: 6,
-  },
-
-  detailLabel: {
-    fontSize: 10,
-    color: "#64748B",
-  },
-
-  detailValue: {
-    fontSize: 12,
-    color: "#334155",
-  },
-
-  emptyText: {
-    padding: 20,
-    textAlign: "center",
-    fontSize: 13,
-    color: "#64748B",
-  },
-
-  resultCount: {
-    fontSize: 11,
-    color: "#64748B",
-    marginTop: 12,
-  },
+  container: { flex: 1, minWidth: 0, width: '100%', padding: 20, backgroundColor: '#F8FAFC', alignSelf: 'stretch' },
+  header: { marginBottom: 20 },
+  heading: { fontSize: 25, fontWeight: '700', color: '#172554' },
+  subtitle: { fontSize: 13, color: '#64748B', marginTop: 4 },
+  filters: { flexDirection: 'row', gap: 14, marginBottom: 18, flexWrap: 'wrap' },
+  filterGroup: { flex: 1, minWidth: 180 },
+  filterLabel: { fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 6 },
+  pickerContainer: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, overflow: 'hidden' },
+  picker: { height: 48, color: '#334155' },
+  list: { gap: 12 },
+  taskCard: { backgroundColor: '#FFFFFF', borderRadius: 13, padding: 16, borderWidth: 1, borderColor: '#E8EDF4' },
+  cardTitle: { fontSize: 15, fontWeight: '700', color: '#172554' },
+  cardCourse: { fontSize: 12, color: '#2563EB', marginTop: 5 },
+  description: { fontSize: 12, color: '#64748B', marginTop: 8 },
+  details: { flexDirection: 'row', flexWrap: 'wrap', gap: 22, marginTop: 14 },
+  detail: { minWidth: 82 },
+  label: { fontSize: 10, color: '#94A3B8', marginBottom: 4 },
+  value: { fontSize: 12, color: '#334155', fontWeight: '600' },
+  status: { fontSize: 11, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7, alignSelf: 'flex-start' },
+  published: { color: '#047857', backgroundColor: '#D1FAE5' },
+  late: { color: '#B91C1C', backgroundColor: '#FEE2E2' },
+  message: { padding: 22, alignItems: 'center', gap: 9 },
+  empty: { color: '#64748B', fontSize: 13, textAlign: 'center', padding: 18 },
+  warning: { fontSize: 11, color: '#B7791F', marginTop: 10 },
+  resultCount: { fontSize: 12, color: '#64748B', marginTop: 16, textAlign: 'right' },
 });

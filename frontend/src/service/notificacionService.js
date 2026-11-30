@@ -19,15 +19,40 @@ let avisoExpoGoMostrado = false;
 
 // Registrar el dispositivo para recibir notificaciones push.
 export async function registrarNotificaciones(usuarioId) {
-  if (!usuarioId) {
+  if (!usuarioId || !Device.isDevice) return null;
+
+  const permisos = await Notifications.getPermissionsAsync();
+  let estado = permisos.status;
+  if (estado !== 'granted') {
+    const solicitado = await Notifications.requestPermissionsAsync();
+    estado = solicitado.status;
+  }
+  if (estado !== 'granted') return null;
+
+  const projectId =
+    Constants.easConfig?.projectId ||
+    Constants.expoConfig?.extra?.eas?.projectId;
+
+  if (!projectId) {
+    console.warn('Falta configurar EAS projectId para notificaciones push.');
     return null;
   }
 
-  console.info(
-    'EduConnect: registro de notificaciones push pendiente de Development Build.'
-  );
+  const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  await apiRequest(`/api/notificaciones/dispositivo?usuarioId=${usuarioId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expoToken: token, plataforma: Platform.OS }),
+  });
 
-  return null;
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('educonnect', {
+      name: 'EduConnect',
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'default',
+    });
+  }
+  return token;
 }
 
 // Obtener notificaciones del usuario desde el backend.

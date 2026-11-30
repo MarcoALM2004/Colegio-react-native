@@ -138,6 +138,7 @@ export function AdminDataProvider({ children, codigoUsuario }) {
     documento: u.dni || '',
     detalle: u.especialidad || '',
     cursoId: null,
+    nivel: u.nivel || '',
     grado: u.grado || '',
     seccion: u.seccion || '',
     activo: u.activo,
@@ -279,10 +280,7 @@ export function AdminDataProvider({ children, codigoUsuario }) {
 
     // ---------- Estadísticas ----------
     const stats = {
-      estudiantes: courses.reduce(
-        (acc, c) => acc + courseStudentCount(c),
-        0
-      ),
+      estudiantes: users.filter((u) => u.rol === ROLES.ESTUDIANTE).length,
       docentes: users.filter((u) => u.rol === ROLES.DOCENTE).length,
       cursos: courses.length,
       inactivos: users.filter((u) => !u.activo).length,
@@ -308,6 +306,8 @@ export function AdminDataProvider({ children, codigoUsuario }) {
         correo: data.correo.trim().toLowerCase(),
         dni: data.documento,
         telefono: data.telefono || null,
+        nivel:
+          data.rol === ROLES.ESTUDIANTE ? data.nivel : null,
         grado:
           data.rol === ROLES.ESTUDIANTE ? data.grado : null,
         seccion:
@@ -343,6 +343,8 @@ export function AdminDataProvider({ children, codigoUsuario }) {
           correo: data.correo.trim().toLowerCase(),
           dni: data.documento,
           telefono: data.telefono || null,
+          nivel:
+            data.rol === ROLES.ESTUDIANTE ? data.nivel : null,
           grado:
             data.rol === ROLES.ESTUDIANTE ? data.grado : null,
           seccion:

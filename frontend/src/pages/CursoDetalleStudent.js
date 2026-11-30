@@ -32,6 +32,7 @@ import {
   entregarTarea,
 } from '../service/contenidoCursoService';
 import { Page, Card, Icon, colors } from '../components/StudentUI';
+import cursoTieneMiniApp from '../utils/cursoTieneMiniApp';
 
 const tabs = [
   'Inicio',
@@ -939,6 +940,54 @@ export default function CursoDetalleStudent({ route, navigation }) {
 
         {tab === 'Materiales' && (
           <>
+            {cursoTieneMiniApp(course) && (
+              <Card>
+                <View style={styles.cardHeading}>
+                  <View style={styles.materialIcon}>
+                    <Ionicons
+                      name="fitness-outline"
+                      size={27}
+                      color={colors.blue}
+                    />
+                  </View>
+
+                  <View style={styles.flex}>
+                    <Text style={styles.cardTitle}>
+                      Actividad física
+                    </Text>
+
+                    <Text style={styles.body}>
+                      Explora tu actividad mediante el GPS,
+                      mapa y sensores de movimiento.
+                    </Text>
+
+                    <Text style={styles.fileMeta}>
+                      Miniaplicación interactiva
+                    </Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.openButton}
+                  onPress={() =>
+                    navigation.navigate('SensorsScreen', {
+                      nombreCurso: course?.nombre || 'Educación Física',
+                    })
+                  }
+                >
+                  <Ionicons
+                    name="play-circle-outline"
+                    size={19}
+                    color="#FFFFFF"
+                  />
+
+                  <Text style={styles.openButtonText}>
+                    Abrir aplicación
+                  </Text>
+                </TouchableOpacity>
+              </Card>
+            )}
+            
             {materials.length === 0 ? (
               <Card>
                 <Text style={styles.section}>

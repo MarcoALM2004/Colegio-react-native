@@ -11,19 +11,15 @@ import {
   SelectField,
   notify,
 } from '../../components/admin/AdminUI';
-import { ROLES } from '../../data/adminMockData';
+import { NIVELES,ROLES } from '../../data/adminMockData';
 import { esCorreoValido } from '../../utils/adminHelpers';
 
-const OPCIONES_GRADO = [
-  { value: '1', label: '1.° grado' },
-  { value: '2', label: '2.° grado' },
-  { value: '3', label: '3.° grado' },
-  { value: '4', label: '4.° grado' },
-  { value: '5', label: '5.° grado' },
-  { value: '6', label: '6.° grado' },
-];
+const GRADOS = {
+  Primaria: ['1°', '2°', '3°', '4°', '5°', '6°'],
+  Secundaria: ['1°', '2°', '3°', '4°', '5°'],
+};
 
-const OPCIONES_SECCION = ['A', 'B', 'C', 'D'].map((seccion) => ({
+const OPCIONES_SECCION = ['A', 'B', 'C'].map((seccion) => ({
   value: seccion,
   label: seccion,
 }));
@@ -44,8 +40,9 @@ export default function UsuarioFormAdmin() {
     correo: existente?.correo || '',
     documento: existente?.documento || existente?.dni || '',
     telefono: existente?.telefono || '',
-    grado: existente?.grado || '',
-    seccion: existente?.seccion || '',
+    nivel: existente?.nivel || 'Primaria',
+    grado: existente?.grado || '1°',
+    seccion: existente?.seccion || 'A',
     detalle: existente?.detalle || existente?.especialidad || '',
     password: '',
     mostrarPassword: false,
@@ -56,6 +53,16 @@ export default function UsuarioFormAdmin() {
 
   const set = (campo) => (valor) => {
     setForm((prev) => ({ ...prev, [campo]: valor }));
+  };
+
+  const cambiarNivel = (nivel) => {
+    setForm((prev) => ({
+      ...prev,
+      nivel,
+      grado: GRADOS[nivel].includes(prev.grado)
+        ? prev.grado
+        : GRADOS[nivel][0],
+    }));
   };
 
   const validar = () => {
@@ -97,8 +104,9 @@ export default function UsuarioFormAdmin() {
 
     if (
       form.rol === ROLES.ESTUDIANTE &&
-      (!form.grado || !form.seccion)
+      (!form.nivel || !form.grado || !form.seccion)
     ) {
+      if (!form.nivel) e.nivel = 'Selecciona el nivel.';
       if (!form.grado) e.grado = 'Selecciona el grado.';
       if (!form.seccion) e.seccion = 'Selecciona la sección.';
     }
@@ -127,6 +135,7 @@ export default function UsuarioFormAdmin() {
         correo: form.correo.trim().toLowerCase(),
         documento: form.documento.trim(),
         telefono: form.telefono.trim(),
+        nivel: form.rol === ROLES.ESTUDIANTE ? form.nivel : null,
         grado: form.rol === ROLES.ESTUDIANTE ? form.grado : null,
         seccion: form.rol === ROLES.ESTUDIANTE ? form.seccion : null,
         detalle: form.rol === ROLES.DOCENTE ? form.detalle.trim() : '',
@@ -252,8 +261,19 @@ export default function UsuarioFormAdmin() {
           {form.rol === ROLES.ESTUDIANTE && (
             <>
               <SelectField
+                label="Nivel"
+                options={NIVELES}
+                value={form.nivel}
+                onChange={cambiarNivel}
+                error={errores.nivel}
+              />
+
+              <SelectField
                 label="Grado"
-                options={OPCIONES_GRADO}
+                options={GRADOS[form.nivel].map((grado) => ({
+                  value: grado,
+                  label: `${grado}`,
+                }))}
                 value={form.grado}
                 onChange={set('grado')}
                 error={errores.grado}

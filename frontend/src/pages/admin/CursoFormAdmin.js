@@ -153,6 +153,39 @@ const ICONOS_CURSOS = [
   { nombre: 'star-outline', etiqueta: 'Otros Cursos' },
 ];
 
+const obtenerIconoPorCurso = (nombre = '') => {
+  const texto = nombre
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  if (/educacion fisica|deporte|deportes|gimnasia|entrenamiento/.test(texto))
+    return 'fitness-outline';
+
+  if (/matematica|matematicas|algebra|aritmetica/.test(texto))
+    return 'calculator-outline';
+
+  if (/comunicacion|lengua|literatura|lenguaje/.test(texto))
+    return 'book-outline';
+
+  if (/ciencia|biologia|quimica|fisica/.test(texto))
+    return 'flask-outline';
+
+  if (/historia|geografia|sociales/.test(texto))
+    return 'earth-outline';
+
+  if (/ingles|idioma/.test(texto))
+    return 'language-outline';
+
+  if (/arte|musica|dibujo/.test(texto))
+    return 'color-palette-outline';
+
+  if (/computacion|informatica|programacion|tecnologia/.test(texto))
+    return 'laptop-outline';
+
+  return 'book-outline';
+};
+
 export default function CursoFormAdmin() {
   const navigation = useNavigation();
   const params = useRoute().params || {};
@@ -293,7 +326,13 @@ export default function CursoFormAdmin() {
 
           <Field
             value={form.nombre}
-            onChangeText={set('nombre')}
+            onChangeText={(nombre) => {
+              setForm((actual) => ({
+                ...actual,
+                nombre,
+                icono: obtenerIconoPorCurso(nombre),
+              }));
+            }}
             placeholder="Ej. Matemática, Comunicación, Ciencia y Tecnología"
           />
 

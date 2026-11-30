@@ -308,4 +308,39 @@ public class NotificacionRepository {
             }
         );
     }
+
+    // Tareas activas cuyo vencimiento coincide con la fecha indicada.
+    public List<Object[]> obtenerTareasPorVencer(int dias) {
+        return jdbc.query("""
+            SELECT t.id, t.titulo, t.fecha_entrega, t.creado_por,
+                   t.curso_id, c.nombre AS curso_nombre
+            FROM tareas_curso t
+            INNER JOIN cursos c ON c.id = t.curso_id
+            WHERE t.activo = 1
+              AND t.fecha_entrega IS NOT NULL
+              AND DATE(t.fecha_entrega) = DATE_ADD(CURDATE(), INTERVAL ? DAY)
+            """,
+            (rs, row) -> new Object[] {
+                rs.getLong("id"),
+                rs.getString("titulo"),
+                rs.getTimestamp("fecha_entrega").toLocalDateTime(),
+                rs.getObject("creado_por") == null ? null : rs.getLong("creado_por"),
+                rs.getLong("curso_id"),
+                rs.getString("curso_nombre")
+            },
+            dias
+        );
+    }
+
+    public List<Long> obtenerAlumnosActivosDelCurso(Long cursoId) {
+        return jdbc.queryForList("""
+            SELECT DISTINCT m.alumno_id
+            FROM matriculas m
+            INNER JOIN usuarios u ON u.id = m.alumno_id
+            WHERE m.curso_id = ?
+              AND m.estado = 'ACTIVA'
+              AND u.activo = 1
+            """, Long.class, cursoId);
+    }
+
 }

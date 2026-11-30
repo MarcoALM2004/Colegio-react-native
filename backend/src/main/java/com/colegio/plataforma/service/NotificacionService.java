@@ -4,6 +4,7 @@ import com.colegio.plataforma.data.NotificacionResponse;
 import com.colegio.plataforma.repository.NotificacionRepository;
 
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.client.RestClient;
 
 import java.util.HashMap;
@@ -78,6 +79,52 @@ public class NotificacionService {
         );
     }
 
+
+    // Revisa diariamente las tareas que vencen en 3 y 1 día.
+    @Scheduled(cron = "0 0 8 * * *", zone = "America/Lima")
+    public void generarRecordatoriosDeVencimiento() {
+        generarRecordatorios(3);
+        generarRecordatorios(1);
+    }
+
+    private void generarRecordatorios(int dias) {
+        for (Object[] tarea : repository.obtenerTareasPorVencer(dias)) {
+            Long tareaId = (Long) tarea[0];
+            String tituloTarea = (String) tarea[1];
+            Long docenteId = (Long) tarea[3];
+            Long cursoId = (Long) tarea[4];
+            String cursoNombre = (String) tarea[5];
+
+            String titulo = dias == 3
+                ? "Tarea próxima a vencer"
+                : "La tarea vence mañana";
+            String contenido = "\"" + tituloTarea + "\" de " +
+                cursoNombre + (dias == 3
+                    ? " vence dentro de 3 días."
+                    : " vence dentro de 1 día.");
+
+            List<Long> destinatarios =
+                repository.obtenerAlumnosActivosDelCurso(cursoId);
+            if (docenteId != null && !destinatarios.contains(docenteId)) {
+                destinatarios.add(docenteId);
+            }
+
+            for (Long usuarioId : destinatarios) {
+                String clave = "VENCIMIENTO-" + tareaId + "-" + dias + "-" + usuarioId;
+                repository.guardar(
+                    usuarioId,
+                    "RECORDATORIO",
+                    titulo,
+                    contenido,
+                    tareaId,
+                    "Tareas",
+                    clave
+                );
+                enviarPush(usuarioId, titulo, contenido, tareaId);
+            }
+        }
+    }
+
     private void validarUsuario(Long usuarioId) {
         if (usuarioId == null || usuarioId <= 0 ||
             !repository.usuarioActivo(usuarioId)) {
@@ -142,9 +189,9 @@ public class NotificacionService {
         for (String token : tokens) {
             try {
                 Map<String, Object> data = new HashMap<>();
-                data.put("tipo", "MENSAJE");
+                data.put("tipo", "RECORDATORIO");
                 data.put("referenciaId", mensajeId);
-                data.put("pantalla", "Mensajes");
+                data.put("pantalla", "Tareas");
 
                 Map<String, Object> push = new HashMap<>();
                 push.put("to", token);

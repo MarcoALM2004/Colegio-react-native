@@ -79,6 +79,7 @@ public class CursoAdminRepository {
     }
 
     public boolean existeCurso(
+        String nombre,
         String nivel,
         String grado,
         String seccion,
@@ -88,7 +89,8 @@ public class CursoAdminRepository {
         String sql = """
             SELECT COUNT(*)
             FROM cursos
-            WHERE nivel = ?
+            WHERE LOWER(TRIM(nombre)) = LOWER(TRIM(?))
+              AND nivel = ?
               AND REPLACE(TRIM(grado), '°', '') =
                   REPLACE(TRIM(?), '°', '')
               AND UPPER(TRIM(seccion)) = UPPER(TRIM(?))
@@ -102,6 +104,7 @@ public class CursoAdminRepository {
             cantidad = jdbc.queryForObject(
                 sql,
                 Integer.class,
+                nombre,
                 nivel,
                 grado,
                 seccion
@@ -110,6 +113,7 @@ public class CursoAdminRepository {
             cantidad = jdbc.queryForObject(
                 sql + " AND id <> ?",
                 Integer.class,
+                nombre,
                 nivel,
                 grado,
                 seccion,

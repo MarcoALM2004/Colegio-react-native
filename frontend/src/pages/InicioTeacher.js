@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,9 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { listarMisCursos } from '../service/cursosService';
+import { obtenerNotificaciones } from '../service/notificacionService';
 
 const azul = '#2863EB';
 const verde = '#16A879';
@@ -17,6 +20,77 @@ const gris = '#91A0B8';
 const borde = '#E5EBF4';
 
 export default function InicioTeacher({ usuario = {} }) {
+  const [cursos, setCursos] = useState([]);
+  const [cargandoCursos, setCargandoCursos] = useState(true);
+  const [notificaciones, setNotificaciones] = useState([]);
+  const [cargandoNotificaciones, setCargandoNotificaciones] = useState(true);
+  const navigation = useNavigation();
+  const usuarioId = Number(usuario.id);
+
+  useFocusEffect(
+    useCallback(() => {
+      let activo = true;
+      const cargar = async () => {
+        try {
+          const datos = await listarMisCursos();
+          if (activo) setCursos(Array.isArray(datos) ? datos : []);
+        } catch (error) {
+          console.warn('No se pudieron cargar los cursos del docente:', error.message);
+          if (activo) setCursos([]);
+        } finally {
+          if (activo) setCargandoCursos(false);
+        }
+      };
+      setCargandoCursos(true);
+      cargar();
+      return () => { activo = false; };
+    }, [])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let activo = true;
+      const cargarNotificaciones = async () => {
+        if (!usuarioId) {
+          setNotificaciones([]);
+          setCargandoNotificaciones(false);
+          return;
+        }
+        try {
+          setCargandoNotificaciones(true);
+          const datos = await obtenerNotificaciones(usuarioId);
+          if (activo) setNotificaciones(Array.isArray(datos) ? datos.slice(0, 3) : []);
+        } catch (error) {
+          console.warn('No se pudieron cargar las notificaciones:', error.message);
+          if (activo) setNotificaciones([]);
+        } finally {
+          if (activo) setCargandoNotificaciones(false);
+        }
+      };
+      cargarNotificaciones();
+      return () => { activo = false; };
+    }, [usuarioId])
+  );
+
+  const abrirNotificaciones = () => navigation.navigate('Notificaciones');
+
+  const estiloNotificacion = (tipo) => {
+    const estilos = {
+      MENSAJE: { icon: 'chatbubble-ellipses', color: azul },
+      TAREA: { icon: 'document-text', color: morado },
+      RECORDATORIO: { icon: 'notifications', color: naranja },
+      ANUNCIO: { icon: 'megaphone', color: verde },
+    };
+    return estilos[String(tipo || '').toUpperCase()] || estilos.ANUNCIO;
+  };
+
+  const cantidadCursos = cursos.length;
+  // La API devuelve alumnos inscritos por curso; se suman las matrículas activas.
+  const cantidadAlumnos = cursos.reduce(
+    (total, curso) => total + (Number(curso.alumnos) || 0),
+    0
+  );
+  const horasAcumuladas = cantidadCursos * 3;
   const { width } = useWindowDimensions();
   const movil = width < 600;
   const tablet = width >= 600 && width < 1000;
@@ -34,29 +108,22 @@ export default function InicioTeacher({ usuario = {} }) {
       icon: 'book',
       color: azul,
       titulo: 'Cursos asignados',
-      valor: '5',
-      detalle: 'Este ciclo escolar',
+      valor: cargandoCursos ? '...' : String(cantidadCursos),
+      detalle: 'Cursos activos',
     },
     {
       icon: 'people',
       color: verde,
-      titulo: 'Estudiantes',
-      valor: '142',
-      detalle: 'En este periodo',
+      titulo: 'Alumnos inscritos',
+      valor: cargandoCursos ? '...' : String(cantidadAlumnos),
+      detalle: 'Matrículas activas en tus cursos',
     },
     {
-      icon: 'clipboard',
-      color: naranja,
-      titulo: 'Por calificar',
-      valor: '18',
-      detalle: '6 vencen hoy',
-    },
-    {
-      icon: 'pie-chart',
+      icon: 'time',
       color: morado,
-      titulo: 'Asistencia de hoy',
-      valor: '94%',
-      detalle: '133 de 142 presentes',
+      titulo: 'Horas acumuladas',
+      valor: cargandoCursos ? '...' : `${horasAcumuladas} h`,
+      detalle: '3 horas por cada curso',
     },
   ];
 
@@ -275,15 +342,36 @@ export default function InicioTeacher({ usuario = {} }) {
 
       <View style={[ styles.columnas, movil && styles.columnaMovil ]}>
         <View style={styles.columna}>
-          <Panel titulo="Próximas clases" accion="Ver horario">
-            {clases.map((item, i) => (
-              <Fila
-                key={item.titulo + i}
-                item={item}
-                ultima={i === clases.length - 1}
-              />
-            ))}
-          </Panel>
+          <View style={styles.panel}>
+            <View style={styles.cabeceraPanel}>
+              <Text style={styles.tituloPanel}>Notificaciones</Text>
+              <Text style={styles.accionPanel} onPress={abrirNotificaciones}>Ver todas</Text>
+            </View>
+            {cargandoNotificaciones ? (
+              <Text style={styles.textoAsistencia}>Cargando notificaciones...</Text>
+            ) : notificaciones.length === 0 ? (
+              <View style={styles.vacioNotificaciones}>
+                <Ionicons name="notifications-outline" size={24} color={gris} />
+                <Text style={styles.textoAsistencia}>No tienes notificaciones nuevas.</Text>
+              </View>
+            ) : (
+              notificaciones.map((item, i) => {
+                const estilo = estiloNotificacion(item.tipo);
+                return (
+                  <View key={item.id ?? `${item.tipo}-${i}`} style={styles.fila}>
+                    <View style={[styles.iconoFila, { backgroundColor: estilo.color + '20' }]}>
+                      <Ionicons name={estilo.icon} size={18} color={estilo.color} />
+                    </View>
+                    <View style={styles.infoFila}>
+                      <Text style={styles.tituloFila} numberOfLines={1}>{item.titulo || 'Notificación'}</Text>
+                      <Text style={styles.detalleFila} numberOfLines={2}>{item.contenido || 'Tienes una nueva notificación.'}</Text>
+                    </View>
+                    {!item.leida && <View style={styles.puntoNoLeida} />}
+                  </View>
+                );
+              })
+            )}
+          </View>
 
           {!movil && (
             <Panel titulo="Asistencia por sección" accion="Ver reporte">
@@ -513,6 +601,19 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 6,
     overflow: 'hidden',
+  },
+  vacioNotificaciones: {
+    minHeight: 130,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  puntoNoLeida: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: azul,
+    marginLeft: 4,
   },
   textoAsistencia: {
     color: gris,

@@ -19,6 +19,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { File } from 'expo-file-system';
 
 import { listarMisCursos } from '../service/cursosService';
+import cursoTieneMiniApp from '../utils/cursoTieneMiniApp';
 
 import {
   listarUnidades,
@@ -27,6 +28,7 @@ import {
   eliminarUnidad,
   listarArchivosUnidad,
   subirArchivoUnidad,
+  eliminarArchivoUnidad,
   listarMateriales,
   crearMaterial,
   eliminarMaterial,
@@ -94,6 +96,9 @@ export default function CursoDetalleTeacher({ route, navigation }) {
   const [form, setForm] = useState(formularioInicial);
   const [replyText, setReplyText] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [unitFilesModal, setUnitFilesModal] = useState(false);
+  const [unitFilesSelected, setUnitFilesSelected] = useState([]);
+  const [unitFilesLoading, setUnitFilesLoading] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [openingDelivery, setOpeningDelivery] = useState(null);
@@ -155,7 +160,17 @@ export default function CursoDetalleTeacher({ route, navigation }) {
         listarPublicaciones(cursoId),
       ]);
 
-      setUnits(Array.isArray(unidadesData) ? unidadesData : []);
+      const unidadesConArchivos = await Promise.all(
+        (Array.isArray(unidadesData) ? unidadesData : []).map(async (unidad) => {
+          try {
+            const archivos = await listarArchivosUnidad(cursoId, unidad.id);
+            return { ...unidad, archivos: Array.isArray(archivos) ? archivos : [] };
+          } catch {
+            return { ...unidad, archivos: [] };
+          }
+        })
+      );
+      setUnits(unidadesConArchivos);
       setMaterials(Array.isArray(materialesData) ? materialesData : []);
       setTasks(Array.isArray(tareasData) ? tareasData : []);
       setForum(Array.isArray(foroData) ? foroData : []);
@@ -285,7 +300,6 @@ export default function CursoDetalleTeacher({ route, navigation }) {
 
     const datos = {
       titulo: form.titulo.trim(),
-      descripcion: form.descripcion.trim(),
       ordenUnidad: form.ordenUnidad
         ? Number(form.ordenUnidad)
         : null,
@@ -647,24 +661,74 @@ export default function CursoDetalleTeacher({ route, navigation }) {
     );
   };
 
-  const cargarArchivosUnidad = async (unidad) => {
+  const abrirMaterialesUnidad = (unidad) => {
+    setSelectedUnit(unidad);
+    setUnitFilesSelected([]);
+    setUnitFilesModal(true);
+  };
+
+  const seleccionarArchivoUnidad = async () => {
     try {
-      setSelectedUnit(unidad);
-
-      const archivos = await listarArchivosUnidad(
-        cursoId,
-        unidad.id
-      );
-
-      Alert.alert(
-        unidad.titulo,
-        archivos?.length
-          ? archivos.map((item) => item.nombre_original || item.nombreOriginal).join('\n')
-          : 'Esta unidad no tiene archivos.'
-      );
+      const resultado = await File.pickFileAsync({
+        mimeTypes: '*/*',
+        multipleFiles: false,
+      });
+      if (resultado.canceled || !resultado.result) return;
+      const archivo = resultado.result;
+      if (!archivo.name) throw new Error('No se pudo obtener el nombre del archivo.');
+      setUnitFilesSelected((actuales) => [
+        ...actuales.filter((item) => item.name !== archivo.name),
+        archivo,
+      ]);
     } catch (e) {
-      Alert.alert('Error', e.message);
+      Alert.alert('Error al seleccionar archivo', e.message || 'No se pudo seleccionar el archivo.');
     }
+  };
+
+  const guardarArchivosUnidad = async () => {
+    if (!selectedUnit || unitFilesSelected.length === 0) {
+      Alert.alert('Archivos requeridos', 'Agrega al menos un archivo para esta unidad.');
+      return;
+    }
+    setUnitFilesLoading(true);
+    try {
+      for (const archivo of unitFilesSelected) {
+        await subirArchivoUnidad(cursoId, selectedUnit.id, archivo);
+      }
+      const archivos = await listarArchivosUnidad(cursoId, selectedUnit.id);
+      setUnits((actuales) => actuales.map((unidad) =>
+        String(unidad.id) === String(selectedUnit.id)
+          ? { ...unidad, archivos: Array.isArray(archivos) ? archivos : [] }
+          : unidad
+      ));
+      setUnitFilesSelected([]);
+      setUnitFilesModal(false);
+      Alert.alert('Correcto', 'Los materiales se agregaron a la unidad.');
+    } catch (e) {
+      Alert.alert('Error', e.message || 'No se pudieron subir todos los archivos.');
+      await cargarContenido();
+    } finally {
+      setUnitFilesLoading(false);
+    }
+  };
+
+  const quitarArchivoUnidad = (unidad, archivo) => {
+    Alert.alert('Eliminar material', `¿Deseas eliminar ${archivo.nombreOriginal || archivo.nombre_original || 'este archivo'}?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Eliminar', style: 'destructive', onPress: async () => {
+        try {
+          await eliminarArchivoUnidad(cursoId, archivo.id);
+          const archivos = await listarArchivosUnidad(cursoId, unidad.id);
+          setUnits((actuales) => actuales.map((item) =>
+            String(item.id) === String(unidad.id)
+              ? { ...item, archivos: Array.isArray(archivos) ? archivos : [] }
+              : item
+          ));
+        } catch (e) {
+          Alert.alert('Error', e.message || 'No se pudo eliminar el archivo.');
+        }
+      } },
+    ]);
   };
 
   const cargarArchivosTarea = async (tarea) => {
@@ -744,23 +808,31 @@ export default function CursoDetalleTeacher({ route, navigation }) {
               />
             </View>
 
-            <TouchableOpacity
-              style={styles.itemInfo}
-              onPress={() => cargarArchivosUnidad(item)}
-            >
-              <Text style={styles.itemTitle}>
-                {item.titulo}
+            <View style={styles.itemInfo}>
+              <Text style={styles.itemTitle}>{item.titulo}</Text>
+              <Text style={styles.body}>Unidad {item.ordenUnidad || item.orden_unidad || ''}</Text>
+              <Text style={styles.muted}>
+                {(item.archivos || []).length} material(es) adjunto(s)
               </Text>
-
-              <Text style={styles.body}>
-                {item.descripcion || 'Sin descripción'}
-              </Text>
-
-              <Text style={styles.link}>
-                Ver archivos de la unidad
-              </Text>
-            </TouchableOpacity>
-
+              {(item.archivos || []).map((archivo) => (
+                <View key={String(archivo.id)} style={styles.unitFileRow}>
+                  <Ionicons name="document-text-outline" size={15} color="#64748B" />
+                  <Text style={styles.unitFileName} numberOfLines={1}>
+                    {archivo.nombreOriginal || archivo.nombre_original || 'Archivo'}
+                  </Text>
+                  <TouchableOpacity onPress={() => quitarArchivoUnidad(item, archivo)}>
+                    <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+              <TouchableOpacity
+                style={styles.addUnitMaterialButton}
+                onPress={() => abrirMaterialesUnidad(item)}
+              >
+                <Ionicons name="add-circle-outline" size={16} color="#2563EB" />
+                <Text style={styles.link}>Agregar material</Text>
+              </TouchableOpacity>
+            </View>
             {renderAcciones(item)}
           </View>
         ))
@@ -768,57 +840,118 @@ export default function CursoDetalleTeacher({ route, navigation }) {
     </View>
   );
 
+  
   const renderMateriales = () => (
-    <View style={styles.card}>
-      <View style={styles.sectionHeading}>
-        <Text style={styles.section}>
-          Materiales del curso
-        </Text>
-
-        <TouchableOpacity
-          style={styles.addButton}
-          onPress={() => abrirFormulario()}
-        >
-          <Ionicons name="add" size={17} color="#FFFFFF" />
-          <Text style={styles.addText}>Agregar</Text>
-        </TouchableOpacity>
-      </View>
-
-      {materials.length === 0 ? (
-        <Text style={styles.body}>
-          Todavía no hay materiales registrados.
-        </Text>
-      ) : (
-        materials.map((item) => (
-          <View key={String(item.id)} style={styles.itemRow}>
-            <View style={styles.itemIcon}>
-              <Ionicons
-                name="document-text-outline"
-                size={20}
-                color="#3478F6"
-              />
-            </View>
-
-            <View style={styles.itemInfo}>
-              <Text style={styles.itemTitle}>
-                {item.titulo}
+    <>
+      {cursoTieneMiniApp(course) && (
+        <View style={styles.card}>
+          <View style={styles.sectionHeading}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.section}>
+                Actividad física
               </Text>
 
               <Text style={styles.body}>
-                {item.descripcion || 'Material del curso'}
-              </Text>
-
-              <Text style={styles.muted}>
-                {item.nombre_original || item.nombreOriginal || 'Material'}
+                Miniaplicación interactiva con GPS,
+                mapa y sensores de movimiento.
               </Text>
             </View>
 
-            {renderAcciones(item, false)}
+            <View style={styles.itemIcon}>
+              <Ionicons
+                name="fitness-outline"
+                size={25}
+                color="#3478F6"
+              />
+            </View>
           </View>
-        ))
+
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={() =>
+              navigation.navigate('SensorsScreen', {
+                nombreCurso:
+                  course?.nombre || 'Educación Física',
+              })
+            }
+          >
+            <Ionicons
+              name="play-circle-outline"
+              size={18}
+              color="#FFFFFF"
+            />
+
+            <Text style={styles.addText}>
+              Abrir aplicación
+            </Text>
+          </TouchableOpacity>
+        </View>
       )}
-    </View>
+
+      <View style={styles.card}>
+        <View style={styles.sectionHeading}>
+          <Text style={styles.section}>
+            Materiales del curso
+          </Text>
+
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={() => abrirFormulario()}
+          >
+            <Ionicons
+              name="add"
+              size={17}
+              color="#FFFFFF"
+            />
+
+            <Text style={styles.addText}>
+              Agregar
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {materials.length === 0 ? (
+          <Text style={styles.body}>
+            Todavía no hay materiales registrados.
+          </Text>
+        ) : (
+          materials.map((item) => (
+            <View
+              key={String(item.id)}
+              style={styles.itemRow}
+            >
+              <View style={styles.itemIcon}>
+                <Ionicons
+                  name="document-text-outline"
+                  size={20}
+                  color="#3478F6"
+                />
+              </View>
+
+              <View style={styles.itemInfo}>
+                <Text style={styles.itemTitle}>
+                  {item.titulo}
+                </Text>
+
+                <Text style={styles.body}>
+                  {item.descripcion || 'Material del curso'}
+                </Text>
+
+                <Text style={styles.muted}>
+                  {item.nombre_original ||
+                    item.nombreOriginal ||
+                    'Material'}
+                </Text>
+              </View>
+
+              {renderAcciones(item, false)}
+            </View>
+          ))
+        )}
+      </View>
+    </>
   );
+
 
   const renderTareas = () => (
     <View style={styles.card}>
@@ -1518,6 +1651,54 @@ export default function CursoDetalleTeacher({ route, navigation }) {
       </Modal>
 
       <Modal
+        visible={unitFilesModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !unitFilesLoading && setUnitFilesModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modal}>
+            <Text style={styles.modalTitle}>Agregar material a la unidad</Text>
+            <Text style={styles.body}>{selectedUnit?.titulo || ''}</Text>
+            <TouchableOpacity
+              style={styles.fileButton}
+              onPress={seleccionarArchivoUnidad}
+              disabled={unitFilesLoading}
+            >
+              <Ionicons name="attach-outline" size={20} color="#2563EB" />
+              <Text style={styles.fileButtonText}>Seleccionar archivo</Text>
+            </TouchableOpacity>
+            <Text style={styles.helperText}>Puedes agregar varios archivos; selecciónalos uno por uno antes de guardar.</Text>
+            {unitFilesSelected.map((archivo, index) => (
+              <View key={`${archivo.name}-${index}`} style={styles.unitFileRow}>
+                <Ionicons name="document-outline" size={17} color="#64748B" />
+                <Text style={styles.unitFileName} numberOfLines={1}>{archivo.name}</Text>
+                <TouchableOpacity onPress={() => setUnitFilesSelected((items) => items.filter((_, i) => i !== index))}>
+                  <Ionicons name="close-circle" size={18} color="#DC2626" />
+                </TouchableOpacity>
+              </View>
+            ))}
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={() => setUnitFilesModal(false)}
+                disabled={unitFilesLoading}
+              >
+                <Text style={styles.cancelText}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.saveButton}
+                onPress={guardarArchivosUnidad}
+                disabled={unitFilesLoading || unitFilesSelected.length === 0}
+              >
+                {unitFilesLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveText}>Guardar</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
         visible={modal}
         transparent
         animationType="fade"
@@ -1610,23 +1791,19 @@ export default function CursoDetalleTeacher({ route, navigation }) {
                     placeholder="Escribe el título"
                   />
 
-                  <Text style={styles.label}>
-                    Descripción
-                  </Text>
-
-                  <TextInput
-                    style={[
-                      styles.input,
-                      styles.multiline,
-                    ]}
-                    value={form.descripcion}
-                    onChangeText={(value) =>
-                      actualizarFormulario('descripcion', value)
-                    }
-                    multiline
-                    textAlignVertical="top"
-                    placeholder="Escribe una descripción"
-                  />
+                  {tab !== 'Unidades' && (
+                    <>
+                      <Text style={styles.label}>Descripción</Text>
+                      <TextInput
+                        style={[styles.input, styles.multiline]}
+                        value={form.descripcion}
+                        onChangeText={(value) => actualizarFormulario('descripcion', value)}
+                        multiline
+                        textAlignVertical="top"
+                        placeholder="Escribe una descripción"
+                      />
+                    </>
+                  )}
 
                   {tab === 'Unidades' && (
                     <>
@@ -2549,6 +2726,24 @@ const styles = StyleSheet.create({
     color: '#DC2626',
     fontSize: 11,
     fontWeight: '700',
+  },
+  unitFileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginTop: 7,
+  },
+  unitFileName: {
+    flex: 1,
+    color: '#64748B',
+    fontSize: 12,
+  },
+  addUnitMaterialButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 9,
+    alignSelf: 'flex-start',
   },
   modalOverlay: {
     flex: 1,

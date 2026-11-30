@@ -11,6 +11,7 @@ import MensajesTeacher from '../pages/MensajesTeacher';
 import ConfiguracionTeacher from '../pages/ConfiguracionTeacher';
 import PerfilTeacher from '../pages/PerfilTeacher';
 import Notificaciones from '../pages/Notificaciones';
+import SensorsScreen from '../screens/SensorsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -27,6 +28,7 @@ export const teacherLinking = {
     MensajesTeacher: 'mensajes',
     ConfiguracionTeacher: 'configuracion',
     Notificaciones: 'notificaciones',
+    SensorsScreen: 'actividad-fisica',
   },
 };
 
@@ -38,6 +40,18 @@ export default function TeacherNavigator({ route }) {
       initialRouteName="TeacherDashboard"
       screenOptions={{ headerShown: false }}
     >
+      <Stack.Screen name="SensorsScreen">
+        {({ route: screenRoute, navigation }) => (
+          <SensorsScreen
+            navigation={navigation}
+            nombreCurso={
+              screenRoute.params?.nombreCurso ||
+              'Educación Física'
+            }
+          />
+        )}
+      </Stack.Screen>
+
       <Stack.Screen name="TeacherDashboard">
         {() => <TeacherDashboard usuario={usuario} />}
       </Stack.Screen>
