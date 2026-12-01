@@ -130,7 +130,7 @@ export default function TeacherNavigator({ route }) {
       <Stack.Screen name="ConfiguracionTeacher">
         {({ navigation }) => (
           <TeacherDashboard usuario={usuario}>
-            <ConfiguracionTeacher navigation={navigation} />
+            <ConfiguracionTeacher navigation={navigation} usuarioInicial={usuario} />
           </TeacherDashboard>
         )}
       </Stack.Screen>

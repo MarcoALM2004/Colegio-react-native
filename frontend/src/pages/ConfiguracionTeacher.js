@@ -1,584 +1,518 @@
 import React, { useState } from 'react';
 import {
+  Alert,
+  ScrollView,
   View,
   Text,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
   StyleSheet,
-  useWindowDimensions,
+  TouchableOpacity,
+  Switch,
+  TextInput,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
-const ConfiguracionTeacher = () => {
-  const { width } = useWindowDimensions();
-  const isMobile = width < 700;
+import { Page, Card, Button, colors } from '../components/StudentUI';
 
-  // Datos temporales de demostración
-  const userId = 'DOC-0001';
+const sections = [
+  { id: 'Cuenta', icon: 'person-outline' },
+  { id: 'Notificaciones', icon: 'notifications-outline' },
+  { id: 'Privacidad', icon: 'shield-checkmark-outline' },
+  { id: 'Idioma', icon: 'language-outline' },
+];
 
-  const [emails, setEmails] = useState([
-    'docente.personal@gmail.com',
-  ]);
-  const [newEmail, setNewEmail] = useState('');
-  const [emailError, setEmailError] = useState('');
-  const [emailMessage, setEmailMessage] = useState('');
-
+export default function ConfiguracionTeacher({ usuarioInicial = {} }) {
+  const [section, setSection] = useState('Cuenta');
+  const [alerts, setAlerts] = useState({
+    tareas: true,
+    mensajes: true,
+    calificaciones: true,
+  });
+  const [correo, setCorreo] = useState(usuarioInicial.correo || '');
+  const [saved, setSaved] = useState(false);
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordMessage, setPasswordMessage] = useState('');
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
-  const addEmail = () => {
-    const email = newEmail.trim().toLowerCase();
-
-    setEmailMessage('');
-    setEmailError('');
-
-    if (!email) {
-      setEmailError('Ingresa un correo electrónico.');
-      return;
-    }
-
+  const handleSave = () => {
+    const email = correo.trim();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(email)) {
-      setEmailError('Ingresa un correo válido.');
+      Alert.alert('Correo no válido', 'Ingresa un correo electrónico válido.');
       return;
     }
 
-    if (emails.includes(email)) {
-      setEmailError('Este correo ya está agregado.');
-      return;
-    }
-
-    setEmails((previous) => [...previous, email]);
-    setNewEmail('');
-    setEmailMessage('Correo agregado a la lista temporal.');
-  };
-
-  const removeEmail = (emailToRemove) => {
-    setEmails((previous) =>
-      previous.filter((email) => email !== emailToRemove)
+    // El perfil del estudiante aún no dispone de una operación de actualización
+    // conectada al backend. No se muestra un falso mensaje de guardado.
+    Alert.alert(
+      'Pendiente de conexión',
+      'El correo se ha validado, pero el backend todavía no permite guardar este cambio.'
     );
-    setEmailMessage('Correo eliminado de la lista temporal.');
-    setEmailError('');
+    setSaved(false);
   };
 
   const handlePasswordChange = () => {
-    setPasswordMessage('');
-
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      setPasswordMessage('Completa todos los campos.');
-      return;
-    }
-
-    if (newPassword.length < 8) {
-      setPasswordMessage(
-        'La nueva contraseña debe tener al menos 8 caracteres.'
-      );
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setPasswordMessage('Las contraseñas nuevas no coinciden.');
-      return;
-    }
-
-    setPasswordMessage(
-      'Validación visual completada. El cambio real requiere conectar el backend.'
+    Alert.alert(
+      'Cambio de contraseña',
+      'Por seguridad, solicita el cambio de tu contraseña a la dirección del colegio o a una persona autorizada. No compartas tu contraseña con otras personas.'
     );
+  };
 
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
+  const updateAlert = (key, value) => {
+    setAlerts((previous) => ({ ...previous, [key]: value }));
   };
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
+    <Page
+      title="Configuración"
+      subtitle="Administra tu cuenta y tus preferencias."
     >
-      <View style={styles.header}>
-        <Text style={styles.title}>Configuración</Text>
-        <Text style={styles.subtitle}>
-          Administra la información y la seguridad de tu cuenta.
-        </Text>
-      </View>
-
-      <View style={styles.layout}>
-        {/* ID DEL USUARIO */}
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.iconBox}>
-              <Text style={styles.iconText}>ID</Text>
-            </View>
-
-            <View style={styles.sectionHeading}>
-              <Text style={styles.sectionTitle}>ID del usuario</Text>
-              <Text style={styles.description}>
-                Identificador único de tu cuenta docente.
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.tabs}
+      >
+        {sections.map((item) => {
+          const active = section === item.id;
+          return (
+            <TouchableOpacity
+              key={item.id}
+              onPress={() => setSection(item.id)}
+              activeOpacity={0.8}
+              style={[styles.tab, active && styles.tabActive]}
+            >
+              <Ionicons
+                name={item.icon}
+                size={17}
+                color={active ? '#FFFFFF' : colors.muted}
+              />
+              <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                {item.id}
               </Text>
-            </View>
-          </View>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
 
-          <Text style={styles.fieldLabel}>Identificador</Text>
-
-          <View style={styles.idContainer}>
-            <Text style={styles.idValue}>{userId}</Text>
-            <View style={styles.readOnlyBadge}>
-              <Text style={styles.readOnlyText}>Solo lectura</Text>
-            </View>
-          </View>
-
-          <Text style={styles.helperText}>
-            Este identificador no se puede modificar.
-          </Text>
-        </View>
-
-        {/* CORREOS ADICIONALES */}
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.iconBox}>
-              <Text style={styles.iconText}>@</Text>
+      <Card style={styles.panel}>
+        {section === 'Cuenta' && (
+          <>
+            <View style={styles.sectionHeader}>
+              <View style={styles.iconBox}>
+                <Ionicons name="person-outline" size={20} color={colors.blue} />
+              </View>
+              <View style={styles.headingCopy}>
+                <Text style={styles.sectionTitle}>Información de la cuenta</Text>
+                <Text style={styles.description}>Consulta tus datos personales y seguridad.</Text>
+              </View>
             </View>
 
-            <View style={styles.sectionHeading}>
-              <Text style={styles.sectionTitle}>
-                Correos adicionales
-              </Text>
-              <Text style={styles.description}>
-                Administra otros correos asociados a tu cuenta.
-              </Text>
-            </View>
-          </View>
-
-          <Text style={styles.fieldLabel}>Agregar correo</Text>
-
-          <View style={isMobile ? styles.emailFormMobile : styles.emailForm}>
+            <Text style={styles.label}>Nombre completo</Text>
             <TextInput
-              style={styles.input}
-              value={newEmail}
+              editable={false}
+              value={`${usuarioInicial.nombres || ''} ${usuarioInicial.apellidos || ''}`.trim() || 'No disponible'}
+              style={[styles.input, styles.disabledInput]}
+              placeholder="Nombre del docente"
+            />
+
+            <Text style={styles.label}>Correo electrónico</Text>
+            <TextInput
+              value={correo}
               onChangeText={(value) => {
-                setNewEmail(value);
-                setEmailError('');
-                setEmailMessage('');
+                setCorreo(value);
+                setSaved(false);
               }}
-              placeholder="ejemplo@correo.com"
-              placeholderTextColor="#9CA3AF"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
+              style={styles.input}
+              placeholder="correo@ejemplo.com"
+              placeholderTextColor="#9AA5B5"
             />
+            <Text style={styles.helper}>Este correo se podrá actualizar cuando esté habilitada la operación en el servidor.</Text>
 
-            <TouchableOpacity
-              style={styles.primaryButton}
-              onPress={addEmail}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.primaryButtonText}>+ Agregar</Text>
-            </TouchableOpacity>
-          </View>
-
-          {emailError ? (
-            <Text style={styles.errorText}>{emailError}</Text>
-          ) : null}
-
-          {emailMessage ? (
-            <Text style={styles.successText}>{emailMessage}</Text>
-          ) : null}
-
-          <View style={styles.listHeader}>
-            <Text style={styles.fieldLabel}>Correos registrados</Text>
-            <Text style={styles.counter}>{emails.length}</Text>
-          </View>
-
-          {emails.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyText}>
-                No tienes correos adicionales.
-              </Text>
-            </View>
-          ) : (
-            emails.map((email) => (
-              <View key={email} style={styles.emailItem}>
-                <View style={styles.emailInfo}>
-                  <View style={styles.emailDot}>
-                    <Text style={styles.emailDotText}>@</Text>
-                  </View>
-                  <Text style={styles.emailText}>{email}</Text>
-                </View>
-
-                <TouchableOpacity
-                  onPress={() => removeEmail(email)}
-                  style={styles.removeButton}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.removeButtonText}>Eliminar</Text>
-                </TouchableOpacity>
+            <View style={styles.divider} />
+            <View style={styles.passwordHeader}>
+              <View style={styles.headingCopy}>
+                <Text style={styles.sectionTitle}>Seguridad de la cuenta</Text>
+                <Text style={styles.description}>Protege el acceso a tu cuenta.</Text>
               </View>
-            ))
-          )}
-
-          <Text style={styles.helperText}>
-            Los cambios son temporales y no se guardan en el servidor.
-          </Text>
-        </View>
-
-        {/* CAMBIAR CONTRASEÑA */}
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.iconBox}>
-              <Text style={styles.lockIcon}>●</Text>
+              <Ionicons name="lock-closed-outline" size={21} color={colors.blue} />
             </View>
 
-            <View style={styles.sectionHeading}>
-              <Text style={styles.sectionTitle}>Cambiar contraseña</Text>
-              <Text style={styles.description}>
-                Actualiza la contraseña de acceso a tu cuenta.
-              </Text>
+            <View style={styles.passwordSummary}>
+              <View style={styles.passwordSummaryLeft}>
+                <Ionicons name="key-outline" size={19} color={colors.muted} />
+                <View style={styles.headingCopy}>
+                  <Text style={styles.passwordTitle}>Contraseña</Text>
+                  <Text style={styles.helper}>Actualiza tu clave de acceso.</Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                onPress={() => setShowPasswordForm((value) => !value)}
+                style={styles.changeButton}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.changeText}>{showPasswordForm ? 'Cancelar' : 'Cambiar'}</Text>
+                <Ionicons name={showPasswordForm ? 'chevron-up' : 'chevron-down'} size={16} color={colors.blue} />
+              </TouchableOpacity>
             </View>
-          </View>
 
-          <View style={styles.securityNotice}>
-            <Text style={styles.noticeTitle}>Seguridad de la cuenta</Text>
-            <Text style={styles.noticeText}>
-              Utiliza una contraseña de al menos 8 caracteres.
-            </Text>
-          </View>
+            {showPasswordForm && (
+              <View style={styles.passwordForm}>
+                <Text style={styles.label}>Contraseña actual</Text>
+                <PasswordInput value={currentPassword} onChangeText={setCurrentPassword} visible={showCurrent} onToggle={() => setShowCurrent((v) => !v)} placeholder="Ingresa tu contraseña actual" />
 
-          <Text style={styles.fieldLabel}>Contraseña actual</Text>
-          <TextInput
-            style={styles.input}
-            value={currentPassword}
-            onChangeText={setCurrentPassword}
-            placeholder="Ingresa tu contraseña actual"
-            placeholderTextColor="#9CA3AF"
-            secureTextEntry
-            autoCapitalize="none"
-          />
+                <Text style={styles.label}>Nueva contraseña</Text>
+                <PasswordInput value={newPassword} onChangeText={setNewPassword} visible={showNew} onToggle={() => setShowNew((v) => !v)} placeholder="Mínimo 8 caracteres" />
 
-          <Text style={styles.fieldLabel}>Nueva contraseña</Text>
-          <TextInput
-            style={styles.input}
-            value={newPassword}
-            onChangeText={setNewPassword}
-            placeholder="Mínimo 8 caracteres"
-            placeholderTextColor="#9CA3AF"
-            secureTextEntry
-            autoCapitalize="none"
-          />
+                <Text style={styles.label}>Confirmar nueva contraseña</Text>
+                <PasswordInput value={confirmPassword} onChangeText={setConfirmPassword} visible={showConfirm} onToggle={() => setShowConfirm((v) => !v)} placeholder="Repite la nueva contraseña" />
 
-          <Text style={styles.fieldLabel}>
-            Confirmar nueva contraseña
-          </Text>
-          <TextInput
-            style={styles.input}
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            placeholder="Repite la nueva contraseña"
-            placeholderTextColor="#9CA3AF"
-            secureTextEntry
-            autoCapitalize="none"
-          />
+                <View style={styles.infoBox}>
+                  <Ionicons name="information-circle-outline" size={18} color="#9A6700" />
+                  <Text style={styles.infoText}>Por seguridad, no puedes cambiar tu contraseña desde la aplicación. Solicita el cambio a la dirección del colegio o a una persona autorizada.</Text>
+                </View>
+                <Button title="Ver instrucciones" icon="information-circle-outline" onPress={handlePasswordChange} />
+              </View>
+            )}
 
-          {passwordMessage ? (
-            <View style={styles.messageBox}>
-              <Text style={styles.messageText}>{passwordMessage}</Text>
+            <View style={styles.saveButton}>
+              <Button title="Guardar cambios" icon="checkmark" onPress={handleSave} />
             </View>
-          ) : null}
+          </>
+        )}
 
-          <TouchableOpacity
-            style={styles.passwordButton}
-            onPress={handlePasswordChange}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.primaryButtonText}>
-              Actualizar contraseña
-            </Text>
-          </TouchableOpacity>
+        {section === 'Notificaciones' && (
+          <>
+            <SectionIntro title="Notificaciones" description="Elige qué novedades deseas recibir." icon="notifications-outline" />
+            <PreferenceRow title="Tareas y actividades" description="Avisos sobre tareas y actividades de tus cursos." value={alerts.tareas} onChange={(v) => updateAlert('tareas', v)} />
+            <PreferenceRow title="Mensajes de docentes" description="Notificaciones de mensajes recibidos." value={alerts.mensajes} onChange={(v) => updateAlert('mensajes', v)} />
+            <PreferenceRow title="Calificaciones publicadas" description="Avisos cuando se publiquen tus notas." value={alerts.calificaciones} onChange={(v) => updateAlert('calificaciones', v)} />
+            <Text style={styles.helper}>Estas preferencias se mantienen localmente en esta pantalla; todavía no se sincronizan con el servidor.</Text>
+          </>
+        )}
 
-          <Text style={styles.helperText}>
-            La contraseña no se modifica realmente hasta conectar el backend.
-          </Text>
-        </View>
-      </View>
-    </ScrollView>
+        {section === 'Privacidad' && (
+          <>
+            <SectionIntro title="Privacidad" description="Información sobre la visibilidad de tu cuenta." icon="shield-checkmark-outline" />
+            <View style={styles.privacyBox}>
+              <Ionicons name="shield-checkmark" size={24} color="#16845B" />
+              <View style={styles.headingCopy}>
+                <Text style={styles.passwordTitle}>Cuenta protegida</Text>
+                <Text style={styles.description}>Tu perfil está destinado a estudiantes y personal autorizado del colegio.</Text>
+              </View>
+            </View>
+            <PreferenceRow title="Mostrar correo a estudiantes" description="El control de visibilidad depende de la configuración del colegio." value={false} onChange={() => Alert.alert('Opción administrada', 'Esta preferencia no se puede modificar desde la aplicación.')} disabled />
+          </>
+        )}
+
+        {section === 'Idioma' && (
+          <>
+            <SectionIntro title="Idioma y zona horaria" description="Preferencias regionales de la aplicación." icon="language-outline" />
+            <Text style={styles.label}>Idioma</Text>
+            <View style={styles.select}>
+              <Ionicons name="globe-outline" size={18} color={colors.blue} />
+              <Text style={styles.selectText}>Español (Perú)</Text>
+              <Text style={styles.fixedTag}>Predeterminado</Text>
+            </View>
+            <Text style={styles.label}>Zona horaria</Text>
+            <View style={styles.select}>
+              <Ionicons name="time-outline" size={18} color={colors.blue} />
+              <Text style={styles.selectText}>UTC-05:00 · Lima</Text>
+              <Text style={styles.fixedTag}>Predeterminado</Text>
+            </View>
+          </>
+        )}
+      </Card>
+    </Page>
   );
-};
+}
+
+function PasswordInput({ value, onChangeText, visible, onToggle, placeholder }) {
+  return (
+    <View style={styles.passwordInputWrap}>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        secureTextEntry={!visible}
+        autoCapitalize="none"
+        autoCorrect={false}
+        placeholder={placeholder}
+        placeholderTextColor="#9AA5B5"
+        style={styles.passwordInput}
+      />
+      <TouchableOpacity onPress={onToggle} hitSlop={10} style={styles.eyeButton}>
+        <Ionicons name={visible ? 'eye-off-outline' : 'eye-outline'} size={19} color={colors.muted} />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function SectionIntro({ title, description, icon }) {
+  return (
+    <View style={styles.sectionHeader}>
+      <View style={styles.iconBox}>
+        <Ionicons name={icon} size={20} color={colors.blue} />
+      </View>
+      <View style={styles.headingCopy}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        <Text style={styles.description}>{description}</Text>
+      </View>
+    </View>
+  );
+}
+
+function PreferenceRow({ title, description, value, onChange, disabled = false }) {
+  return (
+    <View style={styles.preferenceRow}>
+      <View style={styles.preferenceCopy}>
+        <Text style={styles.preferenceTitle}>{title}</Text>
+        {!!description && <Text style={styles.description}>{description}</Text>}
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        disabled={disabled}
+        trackColor={{ false: '#DCE2EA', true: '#93B8FA' }}
+        thumbColor={value ? colors.blue : '#FFFFFF'}
+      />
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5F7FB',
+  tabs: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 14,
+    paddingRight: 8,
   },
-  content: {
-    padding: 24,
-    paddingBottom: 40,
-  },
-  header: {
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#1F2937',
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#6B7280',
-    lineHeight: 21,
-  },
-  layout: {
-    width: '100%',
-    maxWidth: 900,
-    alignSelf: 'center',
-    gap: 20,
-  },
-  card: {
+  tab: {
+    minHeight: 42,
+    paddingHorizontal: 13,
+    borderRadius: 12,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    padding: 22,
+    borderColor: colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  tabActive: {
+    backgroundColor: colors.blue,
+    borderColor: colors.blue,
+  },
+  tabText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#617087',
+  },
+  tabTextActive: {
+    color: '#FFFFFF',
+  },
+  panel: {
+    width: '100%',
+    padding: 16,
+    marginBottom: 20,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 24,
-    gap: 12,
+    gap: 11,
+    marginBottom: 18,
   },
   iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     backgroundColor: '#EAF1FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconText: {
-    color: '#2563EB',
-    fontSize: 19,
-    fontWeight: '700',
-  },
-  lockIcon: {
-    color: '#2563EB',
-    fontSize: 17,
-  },
-  sectionHeading: {
+  headingCopy: {
     flex: 1,
+    minWidth: 0,
   },
   sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#1F2937',
-    marginBottom: 4,
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.text,
   },
   description: {
-    fontSize: 13,
-    color: '#6B7280',
-    lineHeight: 19,
-  },
-  fieldLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#374151',
-    marginBottom: 9,
-  },
-  idContainer: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#F9FAFB',
-    borderRadius: 9,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  idValue: {
-    color: '#1F2937',
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  readOnlyBadge: {
-    backgroundColor: '#E5E7EB',
-    borderRadius: 6,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-  },
-  readOnlyText: {
-    fontSize: 11,
-    color: '#4B5563',
-    fontWeight: '600',
-  },
-  helperText: {
     fontSize: 12,
-    color: '#9CA3AF',
-    marginTop: 10,
-    lineHeight: 18,
+    lineHeight: 17,
+    color: '#718096',
+    marginTop: 3,
   },
-  emailForm: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  emailFormMobile: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 10,
+  label: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#526176',
+    marginBottom: 7,
+    marginTop: 13,
   },
   input: {
-    width: '100%',
-    minHeight: 46,
+    minHeight: 47,
     borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 9,
+    borderColor: '#E0E6EE',
+    borderRadius: 11,
     paddingHorizontal: 13,
-    paddingVertical: 11,
+    paddingVertical: 10,
     fontSize: 14,
-    color: '#1F2937',
+    color: colors.text,
     backgroundColor: '#FFFFFF',
-    marginBottom: 15,
   },
-  primaryButton: {
-    minHeight: 44,
-    backgroundColor: '#2563EB',
-    borderRadius: 9,
-    paddingHorizontal: 17,
+  disabledInput: {
+    backgroundColor: '#F3F5F8',
+    color: '#718096',
+  },
+  helper: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.muted,
+    marginTop: 6,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 20,
+  },
+  passwordHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: 12,
   },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  errorText: {
-    color: '#DC2626',
-    fontSize: 12,
-    marginTop: 8,
-  },
-  successText: {
-    color: '#15803D',
-    fontSize: 12,
-    marginTop: 8,
-  },
-  listHeader: {
+  passwordSummary: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 24,
-    marginBottom: 8,
-  },
-  counter: {
-    color: '#6B7280',
-    backgroundColor: '#F3F4F6',
-    borderRadius: 12,
-    overflow: 'hidden',
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  emailItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 9,
+    gap: 8,
     padding: 12,
-    marginTop: 8,
+    borderRadius: 12,
+    backgroundColor: '#F7F9FC',
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  emailInfo: {
-    flex: 1,
+  passwordSummaryLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-  },
-  emailDot: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emailDotText: {
-    color: '#4B5563',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  emailText: {
     flex: 1,
-    color: '#374151',
-    fontSize: 13,
   },
-  removeButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 7,
-    backgroundColor: '#FEF2F2',
-  },
-  removeButtonText: {
-    color: '#DC2626',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  emptyState: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#D1D5DB',
-    borderRadius: 9,
-    padding: 18,
-    alignItems: 'center',
-  },
-  emptyText: {
-    color: '#9CA3AF',
-    fontSize: 13,
-  },
-  securityNotice: {
-    backgroundColor: '#EFF6FF',
-    borderRadius: 9,
-    padding: 14,
-    marginBottom: 22,
-  },
-  noticeTitle: {
-    color: '#1D4ED8',
+  passwordTitle: {
     fontSize: 13,
     fontWeight: '700',
+    color: colors.text,
+  },
+  changeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 8,
+    paddingHorizontal: 5,
+  },
+  changeText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.blue,
+  },
+  passwordForm: {
+    paddingTop: 8,
+  },
+  passwordInputWrap: {
+    minHeight: 47,
+    borderWidth: 1,
+    borderColor: '#E0E6EE',
+    borderRadius: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  passwordInput: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: colors.text,
+  },
+  eyeButton: {
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+  },
+  infoBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#FFF8E7',
+    borderColor: '#F3D58B',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 11,
+    marginTop: 15,
+    marginBottom: 13,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 16,
+    color: '#795600',
+  },
+  saveButton: {
+    marginTop: 18,
+  },
+  preferenceRow: {
+    minHeight: 66,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEF1F5',
+  },
+  preferenceCopy: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 8,
+  },
+  preferenceTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  privacyBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#EFFAF5',
+    borderRadius: 12,
+    padding: 13,
+    marginBottom: 10,
+  },
+  select: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: '#E0E6EE',
+    paddingHorizontal: 12,
+    borderRadius: 11,
     marginBottom: 5,
   },
-  noticeText: {
-    color: '#1E40AF',
-    fontSize: 12,
-    lineHeight: 18,
+  selectText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.text,
   },
-  messageBox: {
-    padding: 12,
-    backgroundColor: '#F3F4F6',
-    borderRadius: 8,
-    marginBottom: 14,
-  },
-  messageText: {
-    color: '#4B5563',
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  passwordButton: {
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    backgroundColor: '#2563EB',
-    borderRadius: 9,
-    paddingHorizontal: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
+  fixedTag: {
+    fontSize: 10,
+    color: colors.muted,
   },
 });
-
-export default ConfiguracionTeacher;

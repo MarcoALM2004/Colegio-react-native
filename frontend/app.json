@@ -11,6 +11,7 @@
       "supportsTablet": true
     },
     "android": {
+      "usesCleartextTraffic": true,
       "package": "com.anonymous.myappcolegio",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",

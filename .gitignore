@@ -39,3 +39,28 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+
+# ==========================
+# BACKEND - JAVA / SPRING BOOT
+# ==========================
+
+# Maven
+backend/target/
+backend/*.class
+
+# Archivos subidos por EduConnect
+backend/uploads/
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
